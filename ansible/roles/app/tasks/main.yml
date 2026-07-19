@@ -157,6 +157,26 @@
   tags:
     - app
 
+- name: Check existing app environment file
+  ansible.builtin.stat:
+    path: "{{ app_deploy_dir }}/apps/mercato/.env"
+  register: app_existing_env
+  when: not (app_manage_env | bool)
+  tags:
+    - app
+
+- name: Require existing app environment file when preserving it
+  ansible.builtin.assert:
+    that:
+      - app_existing_env.stat.exists
+      - app_existing_env.stat.isreg
+    fail_msg: >-
+      app_manage_env=false requires an existing regular file at
+      {{ app_deploy_dir }}/apps/mercato/.env.
+  when: not (app_manage_env | bool)
+  tags:
+    - app
+
 - name: Write .env from template
   ansible.builtin.template:
     src: env.j2
@@ -164,6 +184,7 @@
     owner: root
     group: root
     mode: "0600"
+  when: app_manage_env | bool
   tags:
     - app
 

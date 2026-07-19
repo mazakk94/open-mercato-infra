@@ -9,7 +9,8 @@
 #   ansible-playbook deploy.yml --ask-vault-pass \
 #     -e app_git_branch=feat/risk-management-staging \
 #     -e app_git_sha=<40-character-open-mercato-sha> \
-#     -e app_official_modules_sha=<40-character-official-modules-sha>
+#     -e app_official_modules_sha=<40-character-official-modules-sha> \
+#     -e app_manage_env=false
 #
 # To deploy a different branch:
 #   ansible-playbook deploy.yml --ask-vault-pass \

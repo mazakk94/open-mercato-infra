@@ -11,6 +11,10 @@ app_git_sha: ""
 # fails unless the initialized submodule resolves to this exact commit.
 app_official_modules_sha: ""
 
+# Render apps/mercato/.env from Vault-backed variables by default. Set false
+# for an existing staging installation whose protected .env must be preserved.
+app_manage_env: true
+
 # Where to clone the repo on the VPS
 app_deploy_dir: "/opt/open-mercato"
 
