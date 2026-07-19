@@ -1,18 +1,23 @@
 ---
-# Main Dokploy Deployment Playbook
+# Open Mercato Full Deployment Playbook
 #
-# This playbook installs and configures Dokploy on a fresh Ubuntu 24.04 server.
-# It handles system updates, firewall configuration, and Dokploy installation.
+# Provisions a fresh Ubuntu 24.04 VPS with:
+#   - System updates + packages
+#   - Docker + Docker Compose
+#   - UFW firewall (22, 80, 443 only)
+#   - Caddy reverse proxy (auto HTTPS via Let's Encrypt)
+#   - Open Mercato app (cloned from git, built via docker compose)
+#   - Security hardening (fail2ban, SSH, sysctl)
+#   - Daily PostgreSQL backup cron
 #
 # Usage:
-#   ansible-playbook -i inventory/production.ini playbook.yml \
-#     -e "ansible_host=YOUR_SERVER_IP" \
-#     -e "ansible_user=root"
+#   ansible-playbook playbook.yml --ask-vault-pass
 #
-# Or via GitHub Actions (automatic on push to main)
+# To deploy a different branch:
+#   ansible-playbook playbook.yml --ask-vault-pass -e app_git_branch=feature/customers-leads
 
-- name: Deploy Dokploy
-  hosts: dokploy
+- name: Deploy Open Mercato
+  hosts: mercato
   become: true
   gather_facts: true
 
@@ -20,23 +25,16 @@
     - name: Validate required variables are set
       ansible.builtin.assert:
         that:
-          - ansible_host is defined
-          - ansible_host | length > 0
-          - ansible_host != 'dokploy_server'
+          - caddy_domain is defined
+          - caddy_domain != 'openmercato.example.com'
+          - vault_postgres_password is defined
+          - vault_jwt_secret is defined
+          - vault_meilisearch_master_key is defined
         fail_msg: |
-          Required variable 'ansible_host' is not set or invalid.
-          Please provide it via -e "ansible_host=YOUR_SERVER_IP"
+          Required variables are missing or using defaults.
+          - Set caddy_domain to your real domain in group_vars/all.yml
+          - Create vault.yml with vault_postgres_password, vault_jwt_secret, vault_meilisearch_master_key
         success_msg: "Required variables validated"
-
-    - name: Display deployment information
-      ansible.builtin.debug:
-        msg: |
-          ============================================
-          Starting Dokploy Deployment
-          ============================================
-          Target Host: {{ ansible_host }}
-          OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
-          ============================================
 
     - name: Verify we're running on Ubuntu
       ansible.builtin.assert:
@@ -45,8 +43,25 @@
         fail_msg: "This playbook is designed for Ubuntu servers only"
         success_msg: "Ubuntu detected - proceeding with installation"
 
+    - name: Display deployment information
+      ansible.builtin.debug:
+        msg: |
+          ============================================
+          Starting Open Mercato Deployment
+          ============================================
+          Target Host: {{ ansible_host }}
+          OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
+          Domain: {{ caddy_domain }}
+          Git branch: {{ app_git_branch }}
+          RAM: {{ ansible_memtotal_mb }} MB
+          ============================================
+
   roles:
-    - role: dokploy
+    - role: docker       # Install Docker + Compose (reuses existing tasks)
+    - role: caddy        # Install Caddy + Caddyfile + auto HTTPS
+    - role: app          # Clone repo, template .env, compose up --build
+    - role: security_hardening  # UFW + SSH + fail2ban + sysctl
+    - role: backup       # pg_dump script + cron
 
   post_tasks:
     - name: Final deployment summary
@@ -55,16 +70,11 @@
           ============================================
           Deployment Complete!
           ============================================
-          Dokploy Dashboard: http://{{ ansible_host }}:3000
+          App URL: https://{{ caddy_domain }}/backend
 
           Next Steps:
-          1. Open http://{{ ansible_host }}:3000 in your browser
-          2. Create your admin account
-          3. Go to Settings -> Web Server
-          4. Configure your domain and SSL
-          5. Once domain is working, run the security hardening:
-
-             ansible-playbook -i inventory/production.ini harden.yml \
-               -e "ansible_host={{ ansible_host }}" \
-               -e "ansible_user={{ ansible_user }}"
+          1. Open https://{{ caddy_domain }}/backend in your browser
+          2. Get admin credentials from logs:
+             ssh vps_openmercato "cd {{ app_deploy_dir }} && docker compose -f {{ app_compose_file }} logs app | grep -i 'admin\|password\|credential'"
+          3. Change the admin password after first login
           ============================================

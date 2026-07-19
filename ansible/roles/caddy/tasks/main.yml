@@ -1,0 +1,69 @@
+---
+# Install and configure Caddy as reverse proxy with automatic HTTPS
+# Follows the official Caddy install docs for Debian/Ubuntu/Raspbian:
+# https://caddyserver.com/docs/install
+
+- name: Install Caddy prerequisites
+  ansible.builtin.apt:
+    name:
+      - debian-keyring
+      - debian-archive-keyring
+      - apt-transport-https
+      - curl
+      - gpg
+    state: present
+    update_cache: true
+  tags:
+    - caddy
+
+- name: Add Caddy GPG key (dearmored)
+  ansible.builtin.shell: |
+    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
+      | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  args:
+    creates: /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  tags:
+    - caddy
+
+- name: Set permissions on Caddy GPG key
+  ansible.builtin.file:
+    path: /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+    mode: "0644"
+  tags:
+    - caddy
+
+- name: Add Caddy repository (official pre-configured sources list)
+  ansible.builtin.get_url:
+    url: https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt
+    dest: /etc/apt/sources.list.d/caddy-stable.list
+    mode: "0644"
+    force: true
+  tags:
+    - caddy
+
+- name: Install Caddy
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+    update_cache: true
+  tags:
+    - caddy
+
+- name: Write Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Caddy
+  tags:
+    - caddy
+
+- name: Ensure Caddy is enabled and running
+  ansible.builtin.service:
+    name: caddy
+    state: started
+    enabled: true
+  tags:
+    - caddy

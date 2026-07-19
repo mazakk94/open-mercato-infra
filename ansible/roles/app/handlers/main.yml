@@ -1,0 +1,11 @@
+---
+# Handlers for the app role
+
+- name: Rebuild and restart app
+  ansible.builtin.shell: |
+    docker compose -f {{ app_compose_file }} up --build -d
+  args:
+    chdir: "{{ app_deploy_dir }}"
+  changed_when: true
+  tags:
+    - app

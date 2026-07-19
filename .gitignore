@@ -6,6 +6,7 @@
 # Ansible vault files and secrets
 *.vault
 *.vault.yml
+vault.yml
 vault_password_file
 .vault_pass
 secrets.yml

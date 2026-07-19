@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+
+BACKUP_DIR="{{ backup_dir }}"
+CONTAINER="{{ backup_postgres_container }}"
+PG_USER="{{ backup_postgres_user }}"
+PG_DB="{{ backup_postgres_db }}"
+DATE=$(date +%Y%m%d-%H%M%S)
+FILE="$BACKUP_DIR/open-mercato-$DATE.sql.gz"
+
+mkdir -p "$BACKUP_DIR"
+
+echo "[$(date)] Backing up PostgreSQL to $FILE..."
+docker exec "$CONTAINER" pg_dump -U "$PG_USER" "$PG_DB" | gzip > "$FILE"
+
+# Retention: keep last {{ backup_retention_days }} days
+find "$BACKUP_DIR" -name "open-mercato-*.sql.gz" -mtime +{{ backup_retention_days }} -delete
+
+echo "[$(date)] Done. $(ls -lh "$FILE" | awk '{print $5}')"

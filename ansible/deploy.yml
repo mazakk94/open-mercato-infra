@@ -1,0 +1,56 @@
+---
+# App-only redeploy playbook
+#
+# Pulls latest code from the configured branch, rewrites .env, rebuilds
+# containers, and runs migrations. Does NOT touch Docker, Caddy, firewall,
+# or security settings.
+#
+# Usage:
+#   ansible-playbook deploy.yml --ask-vault-pass
+#
+# To deploy a different branch:
+#   ansible-playbook deploy.yml --ask-vault-pass -e app_git_branch=feature/customers-leads
+
+- name: Redeploy Open Mercato app
+  hosts: mercato
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Display deploy information
+      ansible.builtin.debug:
+        msg: |
+          ============================================
+          Redeploying Open Mercato
+          ============================================
+          Target Host: {{ ansible_host }}
+          Git branch: {{ app_git_branch }}
+          Domain: {{ caddy_domain }}
+          ============================================
+
+  roles:
+    - role: app
+
+  post_tasks:
+    - name: Run database migrations
+      ansible.builtin.shell: |
+        docker compose -f {{ app_compose_file }} exec -T app yarn db:migrate
+      args:
+        chdir: "{{ app_deploy_dir }}"
+      changed_when: true
+      failed_when: false
+      tags:
+        - migrate
+
+    - name: Display redeploy summary
+      ansible.builtin.debug:
+        msg: |
+          ============================================
+          Redeploy Complete!
+          ============================================
+          App URL: https://{{ caddy_domain }}/backend
+          Git branch: {{ app_git_branch }}
+
+          Check logs:
+          ssh vps_openmercato "cd {{ app_deploy_dir }} && docker compose -f {{ app_compose_file }} logs -f app"
+          ============================================

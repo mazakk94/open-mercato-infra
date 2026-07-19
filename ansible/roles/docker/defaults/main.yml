@@ -1,0 +1,7 @@
+---
+# Default variables for the Docker role
+
+docker_system_update_cache: true
+docker_system_upgrade_packages: true
+docker_configure_ufw: true
+docker_ufw_enabled: true

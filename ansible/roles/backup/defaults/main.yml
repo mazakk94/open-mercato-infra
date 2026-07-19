@@ -1,0 +1,17 @@
+---
+# Default variables for the backup role
+
+# Backup directory on the VPS
+backup_dir: "/opt/backups"
+
+# Retention in days
+backup_retention_days: 30
+
+# Cron schedule (default: daily at 3 AM)
+backup_cron_hour: "3"
+backup_cron_minute: "0"
+
+# Postgres container name (matches docker-compose.fullapp.yml)
+backup_postgres_container: "mercato-postgres-production"
+backup_postgres_user: "postgres"
+backup_postgres_db: "open-mercato"

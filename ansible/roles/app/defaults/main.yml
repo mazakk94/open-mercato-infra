@@ -1,0 +1,27 @@
+---
+# Default variables for the app role
+
+# Git repository and branch (override branch via -e app_git_branch=...)
+app_git_repo: "https://github.com/mazakk94/open-mercato.git"
+app_git_branch: "develop"
+
+# Where to clone the repo on the VPS
+app_deploy_dir: "/opt/open-mercato"
+
+# Docker Compose file to use
+app_compose_file: "docker-compose.fullapp.yml"
+
+# App port (must match caddy_backend_port)
+app_port: 3000
+
+# Demo mode (set to false for production)
+app_demo_mode: "false"
+
+# Admin email
+app_admin_email: "mazaq.dev@gmail.com"
+
+# Enable/disable vector search auto-indexing
+app_disable_vector_search_autoindexing: "false"
+
+# Node heap settings (auto-detected in playbook via ansible_facts)
+# app_node_options: "--max-old-space-size=3072"

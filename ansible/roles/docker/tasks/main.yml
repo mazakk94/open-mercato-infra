@@ -1,0 +1,232 @@
+---
+# Install Docker Engine + Docker Compose plugin on Ubuntu
+# Extracted from the original dokploy role (system prep + Docker install only).
+
+- name: Check if swap file exists
+  ansible.builtin.stat:
+    path: /swapfile
+  register: swap_file_check
+  tags:
+    - swap
+
+- name: Create swap file (4 GB) for Docker builds
+  ansible.builtin.command: fallocate -l 4G /swapfile
+  when: not swap_file_check.stat.exists
+  tags:
+    - swap
+
+- name: Set swap file permissions
+  ansible.builtin.file:
+    path: /swapfile
+    owner: root
+    group: root
+    mode: "0600"
+  tags:
+    - swap
+
+- name: Format swap file
+  ansible.builtin.command: mkswap /swapfile
+  when: not swap_file_check.stat.exists
+  changed_when: true
+  tags:
+    - swap
+
+- name: Enable swap file
+  ansible.builtin.command: swapon /swapfile
+  when: not swap_file_check.stat.exists
+  changed_when: true
+  failed_when: false
+  tags:
+    - swap
+
+- name: Add swap to fstab for persistence
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+    state: present
+  tags:
+    - swap
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: docker_system_update_cache | default(true)
+  tags:
+    - packages
+
+- name: Upgrade all packages
+  ansible.builtin.apt:
+    upgrade: dist
+    autoremove: true
+  when: docker_system_upgrade_packages | default(true)
+  tags:
+    - packages
+
+- name: Install required system packages
+  ansible.builtin.apt:
+    name: "{{ system_packages }}"
+    state: present
+  tags:
+    - packages
+
+- name: Configure UFW - Set default incoming policy
+  community.general.ufw:
+    direction: incoming
+    policy: "{{ ufw_default_incoming_policy }}"
+  when: docker_configure_ufw | default(true)
+  tags:
+    - firewall
+
+- name: Configure UFW - Set default outgoing policy
+  community.general.ufw:
+    direction: outgoing
+    policy: "{{ ufw_default_outgoing_policy }}"
+  when: docker_configure_ufw | default(true)
+  tags:
+    - firewall
+
+- name: Configure UFW - Allow required ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port | string }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }}"
+  loop: "{{ ufw_allowed_ports_initial }}"
+  when: docker_configure_ufw | default(true)
+  tags:
+    - firewall
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+  when: docker_configure_ufw | default(true) and docker_ufw_enabled | default(true)
+  notify: Reload UFW
+  tags:
+    - firewall
+
+- name: Check if Docker is installed
+  ansible.builtin.command: docker --version
+  register: docker_check
+  changed_when: false
+  failed_when: false
+  tags:
+    - docker
+
+- name: Display Docker status
+  ansible.builtin.debug:
+    msg: "Docker status: {{ 'Installed (' + docker_check.stdout + ')' if docker_check.rc == 0 else 'Not installed - will install' }}"
+  tags:
+    - docker
+
+# Docker Installation (official method for Ubuntu)
+- name: Remove old Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-doc
+      - docker-compose
+      - docker-compose-v2
+      - podman-docker
+      - containerd
+      - runc
+    state: absent
+  when: docker_check.rc != 0
+  tags:
+    - docker
+
+- name: Install Docker prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+    state: present
+    update_cache: true
+  when: docker_check.rc != 0
+  tags:
+    - docker
+
+- name: Create Docker keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+  when: docker_check.rc != 0
+  tags:
+    - docker
+
+- name: Download Docker GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+  when: docker_check.rc != 0
+  tags:
+    - docker
+
+- name: Get system architecture
+  ansible.builtin.command: dpkg --print-architecture
+  register: docker_system_arch
+  changed_when: false
+  when: docker_check.rc != 0
+  tags:
+    - docker
+
+- name: Get Ubuntu codename
+  ansible.builtin.command: bash -c ". /etc/os-release && echo $VERSION_CODENAME"
+  register: docker_ubuntu_codename
+  changed_when: false
+  when: docker_check.rc != 0
+  tags:
+    - docker
+
+- name: Add Docker repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ docker_system_arch.stdout }} signed-by=/etc/apt/keyrings/docker.asc]
+      https://download.docker.com/linux/ubuntu {{ docker_ubuntu_codename.stdout }} stable
+    state: present
+    filename: docker
+  when: docker_check.rc != 0
+  tags:
+    - docker
+
+- name: Install Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+  when: docker_check.rc != 0
+  notify: Restart Docker
+  tags:
+    - docker
+
+- name: Ensure Docker service is started and enabled
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+  tags:
+    - docker
+
+- name: Verify Docker installation
+  ansible.builtin.command: docker run --rm hello-world
+  register: docker_hello
+  changed_when: false
+  failed_when: false
+  tags:
+    - docker
+    - verification
+
+- name: Display Docker verification result
+  ansible.builtin.debug:
+    msg: "{{ 'Docker is working correctly' if docker_hello.rc == 0 else 'Docker installation may have issues' }}"
+  tags:
+    - docker
+    - verification

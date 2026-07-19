@@ -1,0 +1,10 @@
+---
+# Default variables for the Caddy role
+
+caddy_install: true
+
+# Domain for the Caddyfile (set in group_vars/all.yml)
+# caddy_domain: openmercato.example.com
+
+# Backend port that Caddy proxies to
+caddy_backend_port: 3000

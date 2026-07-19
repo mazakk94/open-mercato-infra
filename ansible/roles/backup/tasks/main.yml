@@ -1,0 +1,32 @@
+---
+# Install backup script and cron job for PostgreSQL
+
+- name: Ensure backup directory exists
+  ansible.builtin.file:
+    path: "{{ backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  tags:
+    - backup
+
+- name: Install backup script
+  ansible.builtin.template:
+    src: backup.sh.j2
+    dest: /usr/local/bin/mercato-backup.sh
+    owner: root
+    group: root
+    mode: "0755"
+  tags:
+    - backup
+
+- name: Add daily backup cron job
+  ansible.builtin.cron:
+    name: "mercato postgres backup"
+    hour: "{{ backup_cron_hour }}"
+    minute: "{{ backup_cron_minute }}"
+    job: "/usr/local/bin/mercato-backup.sh >> /var/log/mercato-backup.log 2>&1"
+    state: present
+  tags:
+    - backup

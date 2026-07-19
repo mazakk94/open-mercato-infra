@@ -1,0 +1,26 @@
+---
+# Vault example — copy to vault.yml, fill in secrets, then encrypt:
+#   cp vault.yml.example vault.yml
+#   # Edit vault.yml with your generated secrets
+#   ansible-vault encrypt vault.yml
+#
+# Generate secrets:
+#   openssl rand -base64 32    # JWT_SECRET
+#   openssl rand -hex 24       # MEILISEARCH_MASTER_KEY
+#   openssl rand -hex 16       # POSTGRES_PASSWORD
+
+# Database
+vault_postgres_password: "CHANGE_ME"
+
+# Auth
+vault_jwt_secret: "CHANGE_ME"
+
+# Search
+vault_meilisearch_master_key: "CHANGE_ME"
+
+# AI (optional — leave empty to disable)
+vault_openai_api_key: ""
+
+# Email (optional — leave empty to disable)
+vault_resend_api_key: ""
+vault_email_from: ""
