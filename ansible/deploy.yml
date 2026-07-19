@@ -2,8 +2,8 @@
 # App-only redeploy playbook
 #
 # Checks out an exact commit from the configured branch, rewrites .env, rebuilds
-# containers, and runs migrations. Does NOT touch Docker, Caddy, firewall,
-# or security settings.
+# containers, runs migrations, and synchronizes default role ACLs. Does NOT
+# touch Docker, Caddy, firewall, or security settings.
 #
 # Usage:
 #   ansible-playbook deploy.yml --ask-vault-pass \
@@ -51,9 +51,22 @@
         docker compose -f {{ app_compose_file }} exec -T app yarn db:migrate
       args:
         chdir: "{{ app_deploy_dir }}"
+      environment:
+        DEPLOY_ENV: production
       changed_when: true
       tags:
         - migrate
+
+    - name: Synchronize default role ACLs
+      ansible.builtin.shell: |
+        docker compose -f {{ app_compose_file }} exec -T app yarn mercato auth sync-role-acls
+      args:
+        chdir: "{{ app_deploy_dir }}"
+      environment:
+        DEPLOY_ENV: production
+      changed_when: true
+      tags:
+        - acl
 
     - name: Display redeploy summary
       ansible.builtin.debug:
