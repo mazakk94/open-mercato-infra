@@ -1,9 +1,15 @@
 ---
 # Default variables for the app role
 
-# Git repository and branch (override branch via -e app_git_branch=...)
+# Git repository, fetch branch, and immutable commit to deploy.
+# app_git_sha is intentionally required by the app role.
 app_git_repo: "https://github.com/mazakk94/open-mercato.git"
 app_git_branch: "develop"
+app_git_sha: ""
+
+# Optional expected commit for external/official-modules. When set, deployment
+# fails unless the initialized submodule resolves to this exact commit.
+app_official_modules_sha: ""
 
 # Where to clone the repo on the VPS
 app_deploy_dir: "/opt/open-mercato"

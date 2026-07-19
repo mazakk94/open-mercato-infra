@@ -11,10 +11,13 @@
 #   - Daily PostgreSQL backup cron
 #
 # Usage:
-#   ansible-playbook playbook.yml --ask-vault-pass
+#   ansible-playbook playbook.yml --ask-vault-pass \
+#     -e app_git_sha=<40-character-open-mercato-sha>
 #
 # To deploy a different branch:
-#   ansible-playbook playbook.yml --ask-vault-pass -e app_git_branch=feature/customers-leads
+#   ansible-playbook playbook.yml --ask-vault-pass \
+#     -e app_git_branch=feature/customers-leads \
+#     -e app_git_sha=<40-character-commit-sha>
 
 - name: Deploy Open Mercato
   hosts: mercato
@@ -30,10 +33,12 @@
           - vault_postgres_password is defined
           - vault_jwt_secret is defined
           - vault_meilisearch_master_key is defined
+          - app_git_sha is match('^[0-9a-f]{40}$')
         fail_msg: |
           Required variables are missing or using defaults.
           - Set caddy_domain to your real domain in group_vars/all.yml
           - Create vault.yml with vault_postgres_password, vault_jwt_secret, vault_meilisearch_master_key
+          - Pass app_git_sha as an exact 40-character commit SHA
         success_msg: "Required variables validated"
 
     - name: Verify we're running on Ubuntu
@@ -53,6 +58,7 @@
           OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
           Domain: {{ caddy_domain }}
           Git branch: {{ app_git_branch }}
+          Git commit: {{ app_git_sha }}
           RAM: {{ ansible_memtotal_mb }} MB
           ============================================
 

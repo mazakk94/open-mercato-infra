@@ -1,15 +1,20 @@
 ---
 # App-only redeploy playbook
 #
-# Pulls latest code from the configured branch, rewrites .env, rebuilds
+# Checks out an exact commit from the configured branch, rewrites .env, rebuilds
 # containers, and runs migrations. Does NOT touch Docker, Caddy, firewall,
 # or security settings.
 #
 # Usage:
-#   ansible-playbook deploy.yml --ask-vault-pass
+#   ansible-playbook deploy.yml --ask-vault-pass \
+#     -e app_git_branch=feat/risk-management-staging \
+#     -e app_git_sha=<40-character-open-mercato-sha> \
+#     -e app_official_modules_sha=<40-character-official-modules-sha>
 #
 # To deploy a different branch:
-#   ansible-playbook deploy.yml --ask-vault-pass -e app_git_branch=feature/customers-leads
+#   ansible-playbook deploy.yml --ask-vault-pass \
+#     -e app_git_branch=feature/customers-leads \
+#     -e app_git_sha=<40-character-commit-sha>
 
 - name: Redeploy Open Mercato app
   hosts: mercato
@@ -17,6 +22,12 @@
   gather_facts: true
 
   pre_tasks:
+    - name: Require an immutable Open Mercato revision
+      ansible.builtin.assert:
+        that:
+          - app_git_sha is match('^[0-9a-f]{40}$')
+        fail_msg: "Pass app_git_sha as an exact 40-character commit SHA."
+
     - name: Display deploy information
       ansible.builtin.debug:
         msg: |
@@ -25,6 +36,8 @@
           ============================================
           Target Host: {{ ansible_host }}
           Git branch: {{ app_git_branch }}
+          Git commit: {{ app_git_sha }}
+          Official Modules commit: {{ app_official_modules_sha | default('not asserted', true) }}
           Domain: {{ caddy_domain }}
           ============================================
 
@@ -38,7 +51,6 @@
       args:
         chdir: "{{ app_deploy_dir }}"
       changed_when: true
-      failed_when: false
       tags:
         - migrate
 
@@ -50,6 +62,7 @@
           ============================================
           App URL: https://{{ caddy_domain }}/backend
           Git branch: {{ app_git_branch }}
+          Git commit: {{ app_git_sha }}
 
           Check logs:
           ssh vps_openmercato "cd {{ app_deploy_dir }} && docker compose -f {{ app_compose_file }} logs -f app"

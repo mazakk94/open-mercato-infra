@@ -18,6 +18,17 @@
   tags:
     - app
 
+- name: Validate immutable deployment revisions
+  ansible.builtin.assert:
+    that:
+      - app_git_sha is match('^[0-9a-f]{40}$')
+      - app_official_modules_sha | length == 0 or app_official_modules_sha is match('^[0-9a-f]{40}$')
+    fail_msg: >-
+      app_git_sha must be an exact 40-character commit SHA.
+      app_official_modules_sha, when supplied, must also be an exact commit SHA.
+  tags:
+    - app
+
 - name: Ensure deploy directory exists
   ansible.builtin.file:
     path: "{{ app_deploy_dir }}"
@@ -28,13 +39,121 @@
   tags:
     - app
 
-- name: Clone Open Mercato repo
+- name: Check whether Open Mercato is already cloned
+  ansible.builtin.stat:
+    path: "{{ app_deploy_dir }}/.git"
+  register: app_git_directory
+  tags:
+    - app
+
+- name: Deinitialize existing submodules before changing revisions
+  ansible.builtin.command:
+    argv:
+      - git
+      - submodule
+      - deinit
+      - --force
+      - --all
+  args:
+    chdir: "{{ app_deploy_dir }}"
+  when: app_git_directory.stat.exists
+  register: app_submodule_deinit
+  changed_when: app_submodule_deinit.stdout | length > 0
+  tags:
+    - app
+
+- name: Remove stale Official Modules worktree
+  ansible.builtin.command:
+    argv:
+      - git
+      - clean
+      - -ffdx
+      - --
+      - external/official-modules
+  args:
+    chdir: "{{ app_deploy_dir }}"
+  when: app_git_directory.stat.exists
+  register: app_official_modules_clean
+  changed_when: app_official_modules_clean.stdout | length > 0
+  tags:
+    - app
+
+- name: Check out exact Open Mercato revision
   ansible.builtin.git:
     repo: "{{ app_git_repo }}"
     dest: "{{ app_deploy_dir }}"
-    version: "{{ app_git_branch }}"
+    version: "{{ app_git_sha }}"
+    refspec: "+refs/heads/{{ app_git_branch }}:refs/remotes/origin/{{ app_git_branch }}"
     force: true
+    recursive: true
+    track_submodules: false
   register: app_git_clone
+  tags:
+    - app
+
+- name: Verify exact Open Mercato revision
+  ansible.builtin.assert:
+    that:
+      - app_git_clone.after == app_git_sha
+    fail_msg: >-
+      Expected Open Mercato revision {{ app_git_sha }}, but checkout resolved to
+      {{ app_git_clone.after | default('unknown') }}.
+  tags:
+    - app
+
+- name: Synchronize submodule URLs
+  ansible.builtin.command:
+    argv:
+      - git
+      - submodule
+      - sync
+      - --recursive
+  args:
+    chdir: "{{ app_deploy_dir }}"
+  changed_when: false
+  tags:
+    - app
+
+- name: Initialize exact submodule revisions
+  ansible.builtin.command:
+    argv:
+      - git
+      - submodule
+      - update
+      - --init
+      - --recursive
+      - --force
+  args:
+    chdir: "{{ app_deploy_dir }}"
+  register: app_submodule_update
+  changed_when: app_submodule_update.stdout | length > 0
+  tags:
+    - app
+
+- name: Read checked-out Official Modules revision
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - external/official-modules
+      - rev-parse
+      - HEAD
+  args:
+    chdir: "{{ app_deploy_dir }}"
+  register: app_official_modules_revision
+  changed_when: false
+  when: app_official_modules_sha | length > 0
+  tags:
+    - app
+
+- name: Verify exact Official Modules revision
+  ansible.builtin.assert:
+    that:
+      - app_official_modules_revision.stdout == app_official_modules_sha
+    fail_msg: >-
+      Expected Official Modules revision {{ app_official_modules_sha }}, but the
+      submodule resolved to {{ app_official_modules_revision.stdout | default('unknown') }}.
+  when: app_official_modules_sha | length > 0
   tags:
     - app
 
@@ -79,6 +198,8 @@
       ============================================
       App URL: https://{{ caddy_domain }}
       Git branch: {{ app_git_branch }}
+      Git commit: {{ app_git_sha }}
+      Official Modules commit: {{ app_official_modules_sha | default('not asserted', true) }}
       Heap: {{ app_node_options }}
 
       Next steps:
