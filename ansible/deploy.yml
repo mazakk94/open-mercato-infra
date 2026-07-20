@@ -79,6 +79,18 @@
       tags:
         - acl
 
+    - name: Purge structural navigation cache
+      ansible.builtin.shell: |
+        docker compose -f {{ app_compose_file }} exec -T app yarn mercato configs cache structural --all-tenants --quiet
+      args:
+        chdir: "{{ app_deploy_dir }}"
+      environment:
+        DEPLOY_ENV: production
+      changed_when: true
+      tags:
+        - acl
+        - navigation
+
     - name: Display redeploy summary
       ansible.builtin.debug:
         msg: |
