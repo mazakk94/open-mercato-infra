@@ -87,6 +87,16 @@
     force: true
     recursive: false
     track_submodules: false
+  environment:
+    # A prior private-bundle checkout leaves a temporary submodule URL in the
+    # repository config until `git submodule sync` runs. Never let the host
+    # fetch recurse into that stale URL; the dedicated block below owns the
+    # verified submodule initialization.
+    GIT_CONFIG_COUNT: "2"
+    GIT_CONFIG_KEY_0: fetch.recurseSubmodules
+    GIT_CONFIG_VALUE_0: "false"
+    GIT_CONFIG_KEY_1: submodule.recurse
+    GIT_CONFIG_VALUE_1: "false"
   register: app_git_clone
   tags:
     - app
