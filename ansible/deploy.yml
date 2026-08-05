@@ -49,7 +49,7 @@
   post_tasks:
     - name: Run database migrations
       ansible.builtin.shell: |
-        docker compose --env-file {{ app_env_file }} -f {{ app_compose_file }} exec -T app yarn db:migrate
+        docker compose -f {{ app_compose_file }} exec -T app yarn db:migrate
       args:
         chdir: "{{ app_deploy_dir }}"
       environment:
@@ -60,7 +60,7 @@
 
     - name: Synchronize default role ACLs
       ansible.builtin.shell: |
-        docker compose --env-file {{ app_env_file }} -f {{ app_compose_file }} exec -T app yarn mercato auth sync-role-acls
+        docker compose -f {{ app_compose_file }} exec -T app yarn mercato auth sync-role-acls
       args:
         chdir: "{{ app_deploy_dir }}"
       environment:
@@ -71,7 +71,7 @@
 
     - name: Invalidate cached role ACLs
       ansible.builtin.shell: |
-        docker compose --env-file {{ app_env_file }} -f {{ app_compose_file }} exec -T app yarn mercato configs cache purge --tag rbac:all --all-tenants --quiet
+        docker compose -f {{ app_compose_file }} exec -T app yarn mercato configs cache purge --tag rbac:all --all-tenants --quiet
       args:
         chdir: "{{ app_deploy_dir }}"
       environment:
@@ -82,7 +82,7 @@
 
     - name: Purge structural navigation cache
       ansible.builtin.shell: |
-        docker compose --env-file {{ app_env_file }} -f {{ app_compose_file }} exec -T app yarn mercato configs cache structural --all-tenants --quiet
+        docker compose -f {{ app_compose_file }} exec -T app yarn mercato configs cache structural --all-tenants --quiet
       args:
         chdir: "{{ app_deploy_dir }}"
       environment:

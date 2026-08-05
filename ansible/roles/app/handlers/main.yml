@@ -3,7 +3,7 @@
 
 - name: Rebuild and restart app
   ansible.builtin.shell: |
-    docker compose --env-file {{ app_env_file }} -f {{ app_compose_file }} up --build -d
+    docker compose -f {{ app_compose_file }} up --build -d
   args:
     chdir: "{{ app_deploy_dir }}"
   changed_when: true
