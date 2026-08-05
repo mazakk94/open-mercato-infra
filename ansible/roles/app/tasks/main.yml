@@ -136,6 +136,11 @@
   tags:
     - app
   block:
+    - name: Remove deinitialized Official Modules git cache
+      ansible.builtin.file:
+        path: "{{ app_deploy_dir }}/.git/modules/external/official-modules"
+        state: absent
+
     - name: Upload temporary Official Modules git bundle
       ansible.builtin.copy:
         src: "{{ app_official_modules_bundle }}"
