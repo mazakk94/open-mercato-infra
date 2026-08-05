@@ -85,7 +85,7 @@
     version: "{{ app_git_sha }}"
     refspec: "+refs/heads/{{ app_git_branch }}:refs/remotes/origin/{{ app_git_branch }}"
     force: true
-    recursive: true
+    recursive: false
     track_submodules: false
   register: app_git_clone
   tags:
@@ -114,7 +114,7 @@
   tags:
     - app
 
-- name: Initialize exact submodule revisions
+- name: Initialize exact submodule revisions from configured remotes
   ansible.builtin.command:
     argv:
       - git
@@ -127,8 +127,47 @@
     chdir: "{{ app_deploy_dir }}"
   register: app_submodule_update
   changed_when: app_submodule_update.stdout | length > 0
+  when: app_official_modules_bundle | length == 0
   tags:
     - app
+
+- name: Initialize private Official Modules revision from controller bundle
+  when: app_official_modules_bundle | length > 0
+  tags:
+    - app
+  block:
+    - name: Upload temporary Official Modules git bundle
+      ansible.builtin.copy:
+        src: "{{ app_official_modules_bundle }}"
+        dest: "{{ app_official_modules_remote_bundle }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Initialize exact Official Modules gitlink from bundle
+      ansible.builtin.command:
+        argv:
+          - git
+          - -c
+          - protocol.file.allow=always
+          - -c
+          - "submodule.external/official-modules.url={{ app_official_modules_remote_bundle }}"
+          - submodule
+          - update
+          - --init
+          - --recursive
+          - --force
+          - --
+          - external/official-modules
+      args:
+        chdir: "{{ app_deploy_dir }}"
+      register: app_submodule_bundle_update
+      changed_when: app_submodule_bundle_update.stdout | length > 0
+  always:
+    - name: Remove temporary Official Modules git bundle
+      ansible.builtin.file:
+        path: "{{ app_official_modules_remote_bundle }}"
+        state: absent
 
 - name: Read checked-out Official Modules revision
   ansible.builtin.command:

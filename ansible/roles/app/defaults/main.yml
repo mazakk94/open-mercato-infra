@@ -11,6 +11,13 @@ app_git_sha: ""
 # fails unless the initialized submodule resolves to this exact commit.
 app_official_modules_sha: ""
 
+# Optional controller-local git bundle for a private Official Modules fork.
+# The role transfers it temporarily, initializes the exact gitlink revision,
+# verifies app_official_modules_sha, and removes the remote bundle. This avoids
+# persisting a GitHub credential or private key on the staging VPS.
+app_official_modules_bundle: ""
+app_official_modules_remote_bundle: "/tmp/open-mercato-official-modules.bundle"
+
 # Render apps/mercato/.env from Vault-backed variables by default. Set false
 # for an existing staging installation whose protected .env must be preserved.
 app_manage_env: true
