@@ -21,6 +21,7 @@ app_official_modules_remote_bundle: "/tmp/open-mercato-official-modules.bundle"
 # Render apps/mercato/.env from Vault-backed variables by default. Set false
 # for an existing staging installation whose protected .env must be preserved.
 app_manage_env: true
+app_env_file: "{{ app_deploy_dir }}/apps/mercato/.env"
 
 # Where to clone the repo on the VPS
 app_deploy_dir: "/opt/open-mercato"
