@@ -7,8 +7,8 @@ app_git_repo: "https://github.com/mazakk94/open-mercato.git"
 app_git_branch: "develop"
 app_git_sha: ""
 
-# Optional expected commit for external/official-modules. When set, deployment
-# fails unless the initialized submodule resolves to this exact commit.
+# Optional exact commit for external/official-modules. When set, deployment
+# checks out and verifies this revision independently of the app gitlink.
 app_official_modules_sha: ""
 
 # Optional controller-local git bundle for a private Official Modules fork.
