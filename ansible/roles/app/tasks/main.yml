@@ -184,6 +184,42 @@
         path: "{{ app_official_modules_remote_bundle }}"
         state: absent
 
+- name: Fetch exact Official Modules revision
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - external/official-modules
+      - fetch
+      - --force
+      - origin
+      - "{{ app_official_modules_sha }}"
+  args:
+    chdir: "{{ app_deploy_dir }}"
+  changed_when: false
+  when:
+    - app_official_modules_sha | length > 0
+    - app_official_modules_bundle | length == 0
+  tags:
+    - app
+
+- name: Check out exact Official Modules revision
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - external/official-modules
+      - checkout
+      - --detach
+      - --force
+      - "{{ app_official_modules_sha }}"
+  args:
+    chdir: "{{ app_deploy_dir }}"
+  changed_when: true
+  when: app_official_modules_sha | length > 0
+  tags:
+    - app
+
 - name: Read checked-out Official Modules revision
   ansible.builtin.command:
     argv:

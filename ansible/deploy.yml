@@ -58,6 +58,18 @@
       tags:
         - migrate
 
+    - name: Provision Risk AI roles and departments
+      ansible.builtin.shell: |
+        docker compose -f {{ app_compose_file }} exec -T app \
+          yarn mercato risk_management provision
+      args:
+        chdir: "{{ app_deploy_dir }}"
+      environment:
+        DEPLOY_ENV: production
+      changed_when: true
+      tags:
+        - acl
+
     - name: Synchronize default role ACLs
       ansible.builtin.shell: |
         docker compose -f {{ app_compose_file }} exec -T app yarn mercato auth sync-role-acls
